@@ -14,7 +14,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\HealthRecordController;
 
 Route::get('/', function () {
-    return view('welcome');
+   return redirect('/login');
 });
 
 // Regular User Authentication (default Laravel auth)

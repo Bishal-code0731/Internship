@@ -40,4 +40,15 @@ class Medication extends Model
     {
         return $this->hasMany(OrderItem::class);
     }
+    //Add polymorphic comments
+    public function comments()
+    {
+        return $this->morphMany(Comment::class, 'commentable');
+    }
+    //add tags relationship
+    public function tags()
+    {
+        return $this->morphToMany(Tag::class, 'taggable');
+    }
+
 }

@@ -22,4 +22,18 @@ class Doctor extends Model
     {
         return $this->hasMany(Prescription::class);
     }
+
+    //Add value-based scope
+    public function scopeWithinTotal($query, $amount)
+    {
+        return $query->where('total_amount', '>=', $amount);
+    }
+
+    //Add relationship count scope
+
+    public function scopeHasItems($query, $count)
+    {
+        return $query->has('items', '>=', $count);
+        
+    }
 }

@@ -26,4 +26,17 @@ class HealthRecord extends Model
     {
         return $this->belongsTo(User::class);
     }
+
+    //Add polymorphic comments
+    public function comments()
+    {
+        return $this->morphMany(Comment::class, 'commentable');
+    }
+
+    // Add tags relationship
+    public function tags()
+    {
+        return $this->morphToMany(Tag::class, 'taggable');
+    }
+    
 }

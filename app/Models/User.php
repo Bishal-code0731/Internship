@@ -32,6 +32,26 @@ class User extends Authenticatable
         'last_login_at' => 'datetime',
     ];
 
+     // ENHANCEMENT: Add polymorphic comments relationship
+    public function comments()
+    {
+        /**
+         * A user can have comments on various commentable models
+         * Uses polymorphic relationship via Comment model
+         */
+        return $this->hasMany(Comment::class);
+    }
+
+    // ENHANCEMENT: Add morphToMany for tags
+    public function taggedItems()
+    {
+        /**
+         * Get all taggable items belonging to this user
+         * Uses polymorphic many-to-many through Taggable pivot
+         */
+        return $this->morphedByMany(Taggable::class, 'taggable');
+    }
+
     // Relationships
     public function orders()
     {

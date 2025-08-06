@@ -48,4 +48,19 @@ class Prescription extends Model
         return $query->where('status', self::STATUS_ACTIVE)
                     ->where('expiry_date', '>=', now());
     }
+
+    //Add dynamic status scope
+    public function scopeStatus($query, $status)
+    {
+        return $query->where('status', $status);
+    }
+    //Add upcoming expiry scope
+    public function scopeExpiresWithinDays($query, $days)
+    {
+        return $query->whereBetween('expiry_date',[
+            now(),
+            now()->addDays($days)
+
+        ]);
+    }
 }
