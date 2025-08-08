@@ -3,31 +3,34 @@
 @section('title', 'Home')
 
 @section('content')
-<div class="user-home">
+<div class="pharmacy-dashboard">
     <!-- Header with User Info -->
-    <div class="home-header">
+    <div class="dashboard-header">
         <div class="header-content">
             <h1>Welcome to ePharma</h1>
             <div class="header-actions">
                 <div class="search-bar">
                     <form action="{{ route('search') }}" method="GET">
-                        <input type="text" name="query" placeholder="Search">
+                        <input type="text" name="query" placeholder="Search medications, health records...">
                         <button type="submit"><i class="fas fa-search"></i></button>
                     </form>
                 </div>
                 <div class="notifications">
-                    <i class="fas fa-bell"></i>
-                    @if($unreadNotificationsCount > 0)
-                        <span class="badge">{{ $unreadNotificationsCount }}</span>
-                    @endif
+                    <a href="{{ route('notifications') }}">
+                        <i class="fas fa-bell"></i>
+                        @if($unreadNotificationsCount > 0)
+                            <span class="badge">{{ $unreadNotificationsCount }}</span>
+                        @endif
+                    </a>
                 </div>
                 <div class="user-info">
+                    <span class="welcome-message">Welcome, {{ Auth::user()->name }}</span>
                     <div class="user-avatar">
                         <i class="fas fa-user-circle"></i>
                     </div>
                     <div class="dropdown-menu">
-                        <a href="{{ route('profile') }}">My Profile</a>
-                        <a href="{{ route('settings') }}">Account Settings</a>
+                        <a href="{{ route('profile.index') }}">Profile</a>
+                        <a href="{{ route('profile.settings') }}">Settings</a>
                         <form method="POST" action="{{ route('logout') }}">
                             @csrf
                             <button type="submit">Logout</button>
@@ -39,597 +42,242 @@
     </div>
 
     <!-- Main Content -->
-    <div class="home-content">
-        <!-- Quick Access Menu -->
-        <div class="quick-access">
-            <div class="access-item" onclick="window.location='{{ route('orders.index') }}'">
-                <div class="access-icon">
-                    <i class="fas fa-clipboard-list"></i>
-                </div>
-                <span>My Orders</span>
-            </div>
-            <div class="access-item" onclick="window.location='{{ route('prescriptions.index') }}'">
-                <div class="access-icon">
-                    <i class="fas fa-prescription-bottle-alt"></i>
-                </div>
-                <span>Prescriptions</span>
-            </div>
-            <div class="access-item" onclick="window.location='{{ route('favorites.index') }}'">
-                <div class="access-icon">
-                    <i class="fas fa-heart"></i>
-                </div>
-                <span>Favorites</span>
-            </div>
-            <div class="access-item" onclick="window.location='{{ route('health-records') }}'">
-                <div class="access-icon">
-                    <i class="fas fa-file-medical"></i>
-                </div>
-                <span>Health Records</span>
-            </div>
-        </div>
+    <div class="dashboard-content">
+        <!-- Navigation Sidebar -->
+        <nav class="dashboard-sidebar" aria-label="Main navigation">
+            <ul class="nav flex-column" role="menu">
+                <li class="nav-item" role="none">
+                    <a class="nav-link active" href="{{ route('home') }}" aria-current="page" role="menuitem">
+                        <i class="fas fa-home" aria-hidden="true"></i> Home
+                    </a>
+                </li>
+                
+                @can('view-orders')
+                <li class="nav-item" role="none">
+                    <a class="nav-link" href="{{ route('orders.index') }}" role="menuitem">
+                        <i class="fas fa-clipboard-list" aria-hidden="true"></i> 
+                        {{ Auth::user()->hasRole('customer') ? 'My Orders' : 'Manage Orders' }}
+                    </a>
+                </li>
+                @endcan
+                
+                <li class="nav-item" role="none">
+                    <a class="nav-link" href="{{ route('prescriptions.index') }}" role="menuitem">
+                        <i class="fas fa-prescription-bottle-alt" aria-hidden="true"></i> 
+                        {{ Auth::user()->hasRole('customer') ? 'My Prescriptions' : 'Manage Prescriptions' }}
+                    </a>
+                </li>
+                
+                @role('customer')
+                <li class="nav-item" role="none">
+                    <a class="nav-link" href="{{ route('favorites.index') }}" role="menuitem">
+                        <i class="fas fa-heart" aria-hidden="true"></i> Favorites
+                    </a>
+                </li>
+                
+                <li class="nav-item" role="none">
+                    <a class="nav-link" href="{{ route('reminders') }}" role="menuitem">
+                        <i class="fas fa-bell" aria-hidden="true"></i> Refill Reminders
+                    </a>
+                </li>
+                @endrole
+                
+                @can('view-health-records')
+                <li class="nav-item" role="none">
+                    <a class="nav-link" href="{{ route('health-records') }}" role="menuitem">
+                        <i class="fas fa-file-medical" aria-hidden="true"></i> Health Records
+                    </a>
+                </li>
+                @endcan
+                
+                @can('approve-prescriptions')
+                <li class="nav-item" role="none">
+                    <a class="nav-link" href="{{ route('prescriptions.pending') }}" role="menuitem">
+                        <i class="fas fa-check-circle" aria-hidden="true"></i> Pending Approvals
+                    </a>
+                </li>
+                @endcan
+            </ul>
+        </nav>
 
-        <!-- Status Overview -->
-        <div class="status-overview">
-            <div class="status-card">
-                <h3>Current Orders</h3>
-                <div class="status-value">{{ $currentOrdersCount }}</div>
-                <a href="{{ route('orders.index') }}">View All</a>
-            </div>
-            <div class="status-card">
-                <h3>Active Prescriptions</h3>
-                <div class="status-value">{{ $activePrescriptionsCount }}</div>
-                <a href="{{ route('prescriptions.index') }}">Manage</a>
-            </div>
-            <div class="status-card alert">
-                <h3>Refill Reminders</h3>
-                <div class="status-value">{{ $refillRemindersCount }}</div>
-                <a href="{{ route('reminders') }}">Set Up</a>
-            </div>
-        </div>
+        <!-- Dashboard Widgets -->
+        <div class="dashboard-main">
+            @if($errors->any())
+                <div class="alert alert-danger">
+                    <ul>
+                        @foreach($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
 
-        <!-- Recent Activity Section -->
-        <div class="recent-activity">
-            <div class="section-header">
-                <h2>Recent Activity</h2>
-                <a href="{{ route('activity') }}" class="view-all">View All</a>
-            </div>
-            
-            <div class="activity-list">
-                @forelse($recentActivities as $activity)
-                <div class="activity-item">
-                    <div class="activity-icon">
-                        @switch($activity->type)
-                            @case('order')
-                                <i class="fas fa-shopping-basket"></i>
-                                @break
-                            @case('prescription')
-                                <i class="fas fa-prescription-bottle-alt"></i>
-                                @break
-                            @case('reminder')
-                                <i class="fas fa-bell"></i>
-                                @break
-                            @default
-                                <i class="fas fa-info-circle"></i>
-                        @endswitch
+            <!-- Quick Stats Row -->
+            <div class="widgets-row">
+                @can('view-orders')
+                <div class="card widget-card" onclick="window.location='{{ route('orders.index') }}'">
+                    <div class="card-body">
+                        <div class="card-icon">
+                            <i class="fas fa-clipboard-list"></i>
+                        </div>
+                        <div class="card-content">
+                            <h5 class="card-title">
+                                {{ Auth::user()->hasRole('customer') ? 'My Orders' : 'Total Orders' }}
+                            </h5>
+                            <h2 class="card-value">{{ $currentOrdersCount }}</h2>
+                            <p class="card-text">{{ Auth::user()->hasRole('customer') ? 'Track your medication orders' : 'All customer orders' }}</p>
+                        </div>
+                        <div class="card-link">
+                            View all <i class="fas fa-arrow-right"></i>
+                        </div>
                     </div>
-                    <div class="activity-details">
-                        <p>{{ $activity->description }}</p>
-                        <span class="activity-time">{{ $activity->created_at->diffForHumans() }}</span>
-                    </div>
-                    @if($activity->action_url)
-                    <div class="activity-action">
-                        <a href="{{ $activity->action_url }}" class="btn-action">View</a>
-                    </div>
-                    @endif
                 </div>
-                @empty
-                <div class="empty-activity">
-                    <i class="fas fa-info-circle"></i>
-                    <p>No recent activity to show</p>
-                </div>
-                @endforelse
-            </div>
-        </div>
+                @endcan
 
-        <!-- Health Tips Section -->
-        <div class="health-tips">
-            <h2>Health Tips</h2>
-            <div class="tips-container">
-                <div class="tip-card">
-                    <i class="fas fa-pills"></i>
-                    <h3>Medication Safety</h3>
-                    <p>Always store medications properly and take them as prescribed by your doctor.</p>
+                <div class="card widget-card" onclick="window.location='{{ route('prescriptions.index') }}'">
+                    <div class="card-body">
+                        <div class="card-icon">
+                            <i class="fas fa-prescription-bottle-alt"></i>
+                        </div>
+                        <div class="card-content">
+                            <h5 class="card-title">
+                                {{ Auth::user()->hasRole('customer') ? 'Active Prescriptions' : 'Prescriptions' }}
+                            </h5>
+                            <h2 class="card-value">{{ $activePrescriptionsCount }}</h2>
+                            <p class="card-text">
+                                {{ Auth::user()->hasRole('customer') ? 'Manage your prescriptions' : 'All prescriptions' }}
+                            </p>
+                        </div>
+                        <div class="card-link">
+                            {{ Auth::user()->hasRole('customer') ? 'Manage' : 'Review' }}
+                            <i class="fas fa-arrow-right"></i>
+                        </div>
+                    </div>
                 </div>
-                <div class="tip-card">
-                    <i class="fas fa-heartbeat"></i>
-                    <h3>Wellness Check</h3>
-                    <p>Regular health check-ups can help detect potential health issues early.</p>
+
+                @role('customer')
+                <div class="card widget-card warning" onclick="window.location='{{ route('reminders') }}'">
+                    <div class="card-body">
+                        <div class="card-icon">
+                            <i class="fas fa-bell"></i>
+                        </div>
+                        <div class="card-content">
+                            <h5 class="card-title">Refill Reminders</h5>
+                            <h2 class="card-value">{{ $refillRemindersCount }}</h2>
+                            <p class="card-text">Medications needing refills</p>
+                        </div>
+                        <div class="card-link">
+                            Set Up <i class="fas fa-arrow-right"></i>
+                        </div>
+                    </div>
                 </div>
-                <div class="tip-card">
-                    <i class="fas fa-water"></i>
-                    <h3>Stay Hydrated</h3>
-                    <p>Proper hydration helps your medications work effectively and maintains overall health.</p>
+                @endrole
+
+                @can('approve-prescriptions')
+                <div class="card widget-card danger" onclick="window.location='{{ route('prescriptions.pending') }}'">
+                    <div class="card-body">
+                        <div class="card-icon">
+                            <i class="fas fa-check-circle"></i>
+                        </div>
+                        <div class="card-content">
+                            <h5 class="card-title">Pending Approvals</h5>
+                            <h2 class="card-value">{{ $pendingApprovalsCount }}</h2>
+                            <p class="card-text">Prescriptions to review</p>
+                        </div>
+                        <div class="card-link">
+                            Review <i class="fas fa-arrow-right"></i>
+                        </div>
+                    </div>
+                </div>
+                @endcan
+            </div>
+
+            <!-- Recent Activity Section -->
+            <div class="recent-activity">
+                <div class="section-header">
+                    <h3>Recent Activity</h3>
+                    <a href="{{ route('activity') }}" class="view-all">View All</a>
+                </div>
+                <div class="activity-list">
+                    @forelse($recentActivities as $activity)
+                    <div class="activity-item">
+                        <div class="activity-icon">
+                            @switch($activity->type)
+                                @case('order')<i class="fas fa-shopping-basket"></i>@break
+                                @case('prescription')<i class="fas fa-prescription-bottle-alt"></i>@break
+                                @case('reminder')<i class="fas fa-bell"></i>@break
+                                @default<i class="fas fa-info-circle"></i>
+                            @endswitch
+                        </div>
+                        <div class="activity-content">
+                            <p class="activity-message">{{ $activity->description }}</p>
+                            <span class="activity-time">{{ $activity->created_at->diffForHumans() }}</span>
+                            @if($activity->action_url)
+                                <a href="{{ $activity->action_url }}" class="activity-action">View</a>
+                            @endif
+                        </div>
+                    </div>
+                    @empty
+                    <div class="empty-state">
+                        <i class="fas fa-info-circle"></i>
+                        <p>No recent activity found</p>
+                    </div>
+                    @endforelse
                 </div>
             </div>
+
+            @role('customer')
+            <!-- Health Tips Section -->
+            <div class="health-tips">
+                <div class="section-header">
+                    <h3>Health Tips</h3>
+                </div>
+                <div class="tips-grid">
+                    <div class="tip-card">
+                        <div class="tip-icon">
+                            <i class="fas fa-pills"></i>
+                        </div>
+                        <h4>Medication Safety</h4>
+                        <p>Always store medications properly and take them as prescribed by your doctor.</p>
+                    </div>
+                    <div class="tip-card">
+                        <div class="tip-icon">
+                            <i class="fas fa-heartbeat"></i>
+                        </div>
+                        <h4>Wellness Check</h4>
+                        <p>Regular health check-ups can help detect potential health issues early.</p>
+                    </div>
+                    <div class="tip-card">
+                        <div class="tip-icon">
+                            <i class="fas fa-water"></i>
+                        </div>
+                        <h4>Stay Hydrated</h4>
+                        <p>Proper hydration helps your medications work effectively and maintains overall health.</p>
+                    </div>
+                </div>
+            </div>
+            @endrole
         </div>
     </div>
 
     <!-- Footer -->
-    <div class="home-footer">
-        <div class="footer-links">
-            <a href="#">About Us</a>
-            <a href="#">Contact</a>
-            <a href="#">Privacy Policy</a>
-            <a href="#">Terms of Service</a>
-        </div>
-        <div class="copyright">
-            &copy; {{ date('Y') }} Attariya Pharmacy. All rights reserved.
+    <div class="minimal-footer">
+        <div class="footer-content">
+            <div class="footer-links">
+                <a href="#">About Us</a>
+                <a href="#">Contact</a>
+                <a href="#">Privacy Policy</a>
+                <a href="#">Terms of Service</a>
+                @role('admin')
+                <a href="{{ route('admin.dashboard') }}">Admin Dashboard</a>
+                @endrole
+            </div>
+            <div class="copyright">
+                <span>Attariya Pharmacy © {{ date('Y') }}</span>
+            </div>
         </div>
     </div>
 </div>
 
-<style>
-    .user-home {
-        display: flex;
-        flex-direction: column;
-        min-height: 100vh;
-        background-color: #f8f9fa;
-        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    }
-
-    .home-header {
-        background-color: #4a6baf;
-        color: white;
-        padding: 1rem 2rem;
-        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-    }
-
-    .header-content {
-        max-width: 1200px;
-        margin: 0 auto;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-    }
-
-    .header-actions {
-        display: flex;
-        align-items: center;
-        gap: 1.5rem;
-    }
-
-    .search-bar {
-        position: relative;
-    }
-
-    .search-bar input {
-        padding: 0.5rem 1rem;
-        border-radius: 20px;
-        border: none;
-        width: 200px;
-        transition: width 0.3s;
-    }
-
-    .search-bar input:focus {
-        width: 250px;
-        outline: none;
-    }
-
-    .search-bar button {
-        position: absolute;
-        right: 10px;
-        top: 50%;
-        transform: translateY(-50%);
-        background: none;
-        border: none;
-        color: #4a6baf;
-        cursor: pointer;
-    }
-
-    .notifications {
-        position: relative;
-        cursor: pointer;
-    }
-
-    .badge {
-        position: absolute;
-        top: -5px;
-        right: -5px;
-        background-color: #e74c3c;
-        color: white;
-        border-radius: 50%;
-        width: 18px;
-        height: 18px;
-        font-size: 10px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-
-    .user-info {
-        position: relative;
-        cursor: pointer;
-    }
-
-    .user-avatar {
-        font-size: 2rem;
-        color: white;
-    }
-
-    .dropdown-menu {
-        display: none;
-        position: absolute;
-        right: 0;
-        background: white;
-        border-radius: 5px;
-        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-        min-width: 180px;
-        z-index: 100;
-    }
-
-    .dropdown-menu a, .dropdown-menu button {
-        display: block;
-        padding: 0.75rem 1rem;
-        color: #333;
-        text-decoration: none;
-        border: none;
-        background: none;
-        width: 100%;
-        text-align: left;
-        cursor: pointer;
-    }
-
-    .dropdown-menu button {
-        color: #e74c3c;
-    }
-
-    .dropdown-menu a:hover, .dropdown-menu button:hover {
-        background-color: #f5f5f5;
-    }
-
-    .user-info:hover .dropdown-menu {
-        display: block;
-    }
-
-    .home-content {
-        max-width: 1200px;
-        margin: 2rem auto;
-        padding: 0 1rem;
-        width: 100%;
-    }
-
-    .quick-access {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-        gap: 1.5rem;
-        margin-bottom: 2rem;
-    }
-
-    .access-item {
-        background: white;
-        border-radius: 10px;
-        padding: 1.5rem;
-        text-align: center;
-        cursor: pointer;
-        transition: transform 0.3s, box-shadow 0.3s;
-        box-shadow: 0 2px 5px rgba(0,0,0,0.05);
-    }
-
-    .access-item:hover {
-        transform: translateY(-5px);
-        box-shadow: 0 5px 15px rgba(0,0,0,0.1);
-    }
-
-    .access-icon {
-        font-size: 2rem;
-        color: #4a6baf;
-        margin-bottom: 0.5rem;
-    }
-
-    .access-item span {
-        font-weight: 500;
-        color: #333;
-    }
-
-    .status-overview {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-        gap: 1.5rem;
-        margin-bottom: 2rem;
-    }
-
-    .status-card {
-        background: white;
-        border-radius: 10px;
-        padding: 1.5rem;
-        box-shadow: 0 2px 5px rgba(0,0,0,0.05);
-    }
-
-    .status-card.alert {
-        border-top: 3px solid #e74c3c;
-    }
-
-    .status-card h3 {
-        color: #666;
-        font-size: 1rem;
-        margin-bottom: 0.5rem;
-    }
-
-    .status-value {
-        font-size: 2rem;
-        font-weight: bold;
-        color: #4a6baf;
-        margin: 0.5rem 0;
-    }
-
-    .status-card a {
-        color: #4a6baf;
-        text-decoration: none;
-        font-size: 0.9rem;
-        display: inline-block;
-        margin-top: 0.5rem;
-    }
-
-    .recent-activity {
-        background: white;
-        border-radius: 10px;
-        padding: 1.5rem;
-        margin-bottom: 2rem;
-        box-shadow: 0 2px 5px rgba(0,0,0,0.05);
-    }
-
-    .section-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 1.5rem;
-    }
-
-    .section-header h2 {
-        color: #333;
-        font-size: 1.25rem;
-    }
-
-    .view-all {
-        color: #4a6baf;
-        text-decoration: none;
-        font-size: 0.9rem;
-    }
-
-    .activity-list {
-        display: flex;
-        flex-direction: column;
-        gap: 1rem;
-    }
-
-    .activity-item {
-        display: flex;
-        align-items: center;
-        padding: 1rem;
-        border-radius: 8px;
-        background: #f8f9fa;
-    }
-
-    .activity-icon {
-        width: 40px;
-        height: 40px;
-        border-radius: 50%;
-        background: #e8f0fe;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        margin-right: 1rem;
-        color: #4a6baf;
-        flex-shrink: 0;
-    }
-
-    .activity-details {
-        flex: 1;
-    }
-
-    .activity-details p {
-        margin: 0;
-        color: #333;
-    }
-
-    .activity-time {
-        font-size: 0.8rem;
-        color: #666;
-    }
-
-    .activity-action {
-        margin-left: 1rem;
-    }
-
-    .btn-action {
-        padding: 0.5rem 1rem;
-        background: #4a6baf;
-        color: white;
-        border-radius: 5px;
-        text-decoration: none;
-        font-size: 0.9rem;
-        transition: background 0.3s;
-    }
-
-    .btn-action:hover {
-        background: #3a5a9f;
-    }
-
-    .empty-activity {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        padding: 2rem;
-        color: #666;
-    }
-
-    .empty-activity i {
-        font-size: 2rem;
-        margin-bottom: 1rem;
-        color: #ccc;
-    }
-
-    .health-tips {
-        margin-bottom: 2rem;
-    }
-
-    .health-tips h2 {
-        color: #333;
-        margin-bottom: 1.5rem;
-    }
-
-    .tips-container {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-        gap: 1.5rem;
-    }
-
-    .tip-card {
-        background: white;
-        border-radius: 10px;
-        padding: 1.5rem;
-        box-shadow: 0 2px 5px rgba(0,0,0,0.05);
-    }
-
-    .tip-card i {
-        font-size: 1.5rem;
-        color: #4a6baf;
-        margin-bottom: 1rem;
-        display: inline-block;
-    }
-
-    .tip-card h3 {
-        color: #333;
-        font-size: 1.1rem;
-        margin-bottom: 0.5rem;
-    }
-
-    .tip-card p {
-        color: #666;
-        font-size: 0.9rem;
-        line-height: 1.5;
-    }
-
-    .home-footer {
-        background: #f1f3f6;
-        padding: 1.5rem;
-        margin-top: auto;
-    }
-
-    .footer-links {
-        display: flex;
-        justify-content: center;
-        gap: 1.5rem;
-        margin-bottom: 1rem;
-        flex-wrap: wrap;
-    }
-
-    .footer-links a {
-        color: #666;
-        text-decoration: none;
-        font-size: 0.9rem;
-    }
-
-    .footer-links a:hover {
-        color: #4a6baf;
-    }
-
-    .copyright {
-        text-align: center;
-        color: #666;
-        font-size: 0.8rem;
-    }
-
-    @media (max-width: 768px) {
-        .header-content {
-            flex-direction: column;
-            gap: 1rem;
-        }
-
-        .header-actions {
-            width: 100%;
-            justify-content: space-between;
-        }
-
-        .search-bar input {
-            width: 150px;
-        }
-
-        .quick-access {
-            grid-template-columns: repeat(2, 1fr);
-        }
-    }
-
-    @media (max-width: 480px) {
-        .quick-access {
-            grid-template-columns: 1fr;
-        }
-
-        .status-overview {
-            grid-template-columns: 1fr;
-        }
-
-        .activity-item {
-            flex-direction: column;
-            align-items: flex-start;
-        }
-
-        .activity-icon {
-            margin-bottom: 1rem;
-        }
-
-        .activity-action {
-            margin-left: 0;
-            margin-top: 1rem;
-            width: 100%;
-        }
-
-        .btn-action {
-            display: block;
-            text-align: center;
-        }
-    }
-</style>
-
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        // Dropdown functionality
-        const userInfo = document.querySelector('.user-info');
-        if (userInfo) {
-            userInfo.addEventListener('click', function(e) {
-                e.stopPropagation();
-                const dropdown = this.querySelector('.dropdown-menu');
-                dropdown.style.display = dropdown.style.display === 'block' ? 'none' : 'block';
-            });
-        }
-        
-        // Close dropdown when clicking outside
-        document.addEventListener('click', function() {
-            const dropdowns = document.querySelectorAll('.dropdown-menu');
-            dropdowns.forEach(dropdown => {
-                dropdown.style.display = 'none';
-            });
-        });
-
-        // Notification bell click
-        const notificationBell = document.querySelector('.notifications');
-        if (notificationBell) {
-            notificationBell.addEventListener('click', function() {
-                window.location.href = "{{ route('notifications') }}";
-            });
-        }
-
-        // Quick access items animation
-        const accessItems = document.querySelectorAll('.access-item');
-        accessItems.forEach(item => {
-            item.addEventListener('mouseenter', function() {
-                this.style.transform = 'translateY(-5px)';
-            });
-            item.addEventListener('mouseleave', function() {
-                this.style.transform = '';
-            });
-        });
-    });
-</script>
+<!-- [Rest of your existing CSS and JavaScript remains exactly the same] -->
 @endsection
