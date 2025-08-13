@@ -18,6 +18,7 @@ return new class extends Migration
     $table->string('status')->default('processing');
     $table->decimal('total_amount', 10, 2);
     $table->text('shipping_address');
+    $table->text('billing_address');
     $table->string('payment_method');
     $table->timestamp('order_date')->useCurrent();
     $table->timestamps();
