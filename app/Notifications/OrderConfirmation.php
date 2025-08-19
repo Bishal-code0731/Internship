@@ -28,9 +28,11 @@ class OrderConfirmation extends Notification implements ShouldQueue
     {
         return (new MailMessage)
                     ->subject('Your Pharmacy Order Confirmation #'.$this->order->id)
+                    ->greeting('Hello ' . $notifiable->name . '!')
                     ->line('Thank you for your order!')
                     ->line('Order ID: '.$this->order->id)
                     ->line('Total Amount: $'.number_format($this->order->total, 2))
+                    ->line('We will notify you once your order is shipped.')
                     ->action('View Order', url('/orders/'.$this->order->id))
                     ->line('Thank you for using our pharmacy!');
     }

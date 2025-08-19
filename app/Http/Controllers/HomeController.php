@@ -26,7 +26,6 @@ class HomeController extends Controller
             ->count();
             
         $activePrescriptionsCount = Prescription::where('user_id', $user->id)
-           
             ->count();
             
         $refillRemindersCount = $user->reminders()
@@ -34,19 +33,26 @@ class HomeController extends Controller
             ->where('next_refill_date', '<=', now()->addDays(7))
             ->count();
             
+        // NEW: Count pending prescriptions awaiting approval
+        $pendingApprovalsCount = Prescription::where('status', 'pending')
+            ->count();
+            // Optional: Restrict to assigned user (e.g., for pharmacists/admins)
+            // ->where('assigned_to', $user->id)
+            
         // Get recent activities (last 5)
-        $recentActivities =\App\Models\UserActivity::where('user_id', $user->id)
+        $recentActivities = \App\Models\UserActivity::where('user_id', $user->id)
             ->orderBy('created_at', 'desc')
             ->limit(5)
             ->get();
             
         // Get unread notifications count
-       $unreadNotificationsCount = $user->unreadNotifications()->count();
+        $unreadNotificationsCount = $user->unreadNotifications()->count();
 
         return view('home', [
             'currentOrdersCount' => $currentOrdersCount,
             'activePrescriptionsCount' => $activePrescriptionsCount,
             'refillRemindersCount' => $refillRemindersCount,
+            'pendingApprovalsCount' => $pendingApprovalsCount, // Added
             'recentActivities' => $recentActivities,
             'unreadNotificationsCount' => $unreadNotificationsCount,
         ]);

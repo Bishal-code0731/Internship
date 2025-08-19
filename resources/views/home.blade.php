@@ -76,7 +76,7 @@
                 </li>
                 
                 <li class="nav-item" role="none">
-                    <a class="nav-link" href="{{ route('reminders') }}" role="menuitem">
+                    <a class="nav-link" href="{{ route('reminders.index') }}" role="menuitem">
                         <i class="fas fa-bell" aria-hidden="true"></i> Refill Reminders
                     </a>
                 </li>
@@ -156,7 +156,7 @@
                 </div>
 
                 @role('customer')
-                <div class="card widget-card warning" onclick="window.location='{{ route('reminders') }}'">
+                <div class="card widget-card warning" onclick="window.location='{{ route('reminders.index') }}'">
                     <div class="card-body">
                         <div class="card-icon">
                             <i class="fas fa-bell"></i>
@@ -196,7 +196,7 @@
             <div class="recent-activity">
                 <div class="section-header">
                     <h3>Recent Activity</h3>
-                    <a href="{{ route('activity') }}" class="view-all">View All</a>
+                    <a href="{{ route('user-activities.index') }}" class="view-all">View All</a>
                 </div>
                 <div class="activity-list">
                     @forelse($recentActivities as $activity)

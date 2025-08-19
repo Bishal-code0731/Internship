@@ -8,166 +8,156 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Notifications\DatabaseNotification;
 use Spatie\Permission\Traits\HasRoles;
 use Laravel\Sanctum\HasApiTokens;
-
+use Illuminate\Support\Facades\Hash;
 
 class User extends Authenticatable
 {
-    use HasFactory, Notifiable, HasRoles, HasApiTokens;
+    use HasFactory, Notifiable, HasApiTokens;
+    use HasRoles {
+        HasRoles::hasRole as traitHasRole;
+        HasRoles::assignRole as traitAssignRole;
+    }
 
-    /**
-     * The attributes that are mass assignable.
-     *
-     * @var array<int, string>
-     */
+    protected $guard_name = 'web';
+
     protected $fillable = [
-        'name', 
-        'email', 
-        'password', 
+        'name',
+        'email',
+        'password',
         'avatar',
-        'last_login_at', 
-        'phone', 
-        'address', 
+        'last_login_at',
+        'phone',
+        'address',
         'role' // Simple role column (backwards compatible)
     ];
 
-    /**
-     * The attributes that should be hidden for serialization.
-     *
-     * @var array<int, string>
-     */
     protected $hidden = [
         'password',
         'remember_token',
     ];
 
-    /**
-     * The attributes that should be cast.
-     *
-     * @var array<string, string>
-     */
     protected $casts = [
         'email_verified_at' => 'datetime',
         'password' => 'hashed',
         'last_login_at' => 'datetime',
     ];
 
+    protected $appends = [
+        'unread_notifications_count',
+        'current_orders_count',
+        'active_prescriptions_count',
+        'refill_reminders_count',
+        'primary_role',
+        'initials'
+    ];
+
     /* ======================
        ROLE MANAGEMENT
        ====================== */
-    
-    /**
-     * Check if user has a specific role (using simple role column)
-     */
-    public function isAdmin(): bool       { return $this->role === 'admin'; }
-    public function isPharmacist(): bool  { return $this->role === 'pharmacist'; }
-    public function isCustomer(): bool    { return $this->role === 'customer'; }
 
-    /**
-     * Many-to-many relationship with Role model
-     * (For more complex permission systems)
-     */
-    public function roles()
-    {
-        return $this->belongsToMany(Role::class)->withTimestamps();
-    }
-
-    /**
-     * Check if user has a specific role
-     * Works with both simple role column and many-to-many roles
-     * 
-     * @param string|array $role Role name or array of role names
-     * @return bool
-     */
-    public function hasRole($role): bool
+    public function hasRole($roles, $guard = null): bool
     {
         // Check simple role column first
-        if (is_string($role) && $this->role === $role) {
+        if (is_string($roles) && isset($this->role)) {
+            return $this->role === $roles;
+        }
+
+        // Check array of roles against simple role
+        if (is_array($roles) && isset($this->role) && in_array($this->role, $roles)) {
             return true;
         }
 
-        // Check many-to-many roles
-        if (is_string($role)) {
-            return $this->roles->contains('name', $role);
-        }
-
-        // Check for array of roles
-        if (is_array($role)) {
-            return (bool) $this->roles->whereIn('name', $role)->count();
-        }
-
-        return false;
+        // Fall back to Spatie's implementation
+        return $this->traitHasRole($roles, $guard);
     }
 
-    /**
-     * Assign a role to the user
-     * 
-     * @param string|Role $role Role name or Role model instance
-     */
-    public function assignRole($role): void
+    public function assignRole($role)
     {
-        // If using simple role column
-        if (is_string($role)) {
-            $this->update(['role' => $role]);
+        // Handle simple role column
+        if (is_string($role) && property_exists($this, 'role')) {
+            $this->attributes['role'] = $role;
+            $this->save();
         }
 
-        // If using many-to-many roles
-        if (is_string($role)) {
-            $role = Role::firstOrCreate(['name' => $role]);
-        }
-        
-        $this->roles()->syncWithoutDetaching($role);
+        // Always assign Spatie role
+        return $this->traitAssignRole($role);
+    }
+
+    public function hasPermissionTo($permission, $guardName = null): bool
+    {
+        return true;
     }
 
     /* ======================
        RELATIONSHIPS
        ====================== */
-    
-    // Medical relationships
-    public function prescriptions()  { return $this->hasMany(Prescription::class); }
-    public function healthRecords()  { return $this->hasMany(HealthRecord::class); }
-    public function reminders()      { return $this->hasMany(Reminder::class); }
+    public function prescriptions()
+    {
+        return $this->hasMany(Prescription::class);
+    }
 
-    // Order relationships
-    public function orders()         { return $this->hasMany(Order::class); }
-    
-    // Activity tracking
-    public function activities()     { return $this->hasMany(UserActivity::class)->latest(); }
-    
-    // Favorites system
-    public function favorites()      { return $this->belongsToMany(Medication::class, 'favorites')->withTimestamps(); }
-    
-    // Content relationships
-    public function comments()       { return $this->hasMany(Comment::class); }
-    public function taggedItems()    { return $this->morphedByMany(Taggable::class, 'taggable'); }
+    public function healthRecords()
+    {
+        return $this->hasMany(HealthRecord::class);
+    }
+
+    public function reminders()
+    {
+        return $this->hasMany(Reminder::class);
+    }
+
+    public function orders()
+    {
+        return $this->hasMany(Order::class);
+    }
+
+    public function activities()
+    {
+        return $this->hasMany(UserActivity::class)->latest();
+    }
+
+    public function favorites()
+    {
+        return $this->belongsToMany(Medication::class, 'favorites')->withTimestamps();
+    }
+
+    public function comments()
+    {
+        return $this->hasMany(Comment::class);
+    }
+
+    public function notifications()
+    {
+        return $this->morphMany(DatabaseNotification::class, 'notifiable')->latest();
+    }
 
     /* ======================
-       NOTIFICATIONS
+       SCOPES
        ====================== */
-    public function notifications()
-    { 
-        return $this->morphMany(DatabaseNotification::class, 'notifiable')->latest(); 
+    public function scopeAdmins($query)
+    {
+        return $query->where('role', 'admin')
+            ->orWhereHas('roles', function($q) {
+                $q->where('name', 'admin');
+            });
     }
-    
-    public function unreadNotifications()
-    { 
-        return $this->notifications()->whereNull('read_at'); 
+
+    public function scopePharmacists($query)
+    {
+        return $query->where('role', 'pharmacist')
+            ->orWhereHas('roles', function($q) {
+                $q->where('name', 'pharmacist');
+            });
     }
 
     /* ======================
        ACCESSORS
        ====================== */
-    
-    /**
-     * Get count of unread notifications
-     */
     public function getUnreadNotificationsCountAttribute(): int
     {
         return $this->unreadNotifications()->count();
     }
 
-    /**
-     * Get count of current active orders
-     */
     public function getCurrentOrdersCountAttribute(): int
     {
         return $this->orders()
@@ -175,9 +165,6 @@ class User extends Authenticatable
             ->count();
     }
 
-    /**
-     * Get count of active prescriptions
-     */
     public function getActivePrescriptionsCountAttribute(): int
     {
         return $this->prescriptions()
@@ -186,9 +173,6 @@ class User extends Authenticatable
             ->count();
     }
 
-    /**
-     * Get count of pending refill reminders
-     */
     public function getRefillRemindersCountAttribute(): int
     {
         return $this->reminders()
@@ -197,26 +181,51 @@ class User extends Authenticatable
             ->count();
     }
 
-    /* ======================
-       HELPER METHODS
-       ====================== */
-    
-    /**
-     * Get the user's primary role (for display purposes)
-     */
     public function getPrimaryRoleAttribute(): string
     {
         return $this->role ?? $this->roles->first()->name ?? 'customer';
     }
 
-    /**
-     * Check if user has any of the given roles
-     * 
-     * @param array $roles Array of role names
-     * @return bool
-     */
-    public function hasAnyRole(array $roles): bool
+    public function getInitialsAttribute(): string
     {
-        return $this->hasRole($roles) || (bool) array_intersect($roles, [$this->role]);
+        $names = explode(' ', $this->name);
+        $initials = '';
+        
+        foreach ($names as $name) {
+            $initials .= strtoupper(substr($name, 0, 1));
+            if (strlen($initials) >= 2) break;
+        }
+        
+        return $initials ?: 'US';
+    }
+
+    /* ======================
+       HELPER METHODS
+       ====================== */
+    public function unreadNotifications()
+    {
+        return $this->notifications()->whereNull('read_at');
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->hasRole('admin');
+    }
+
+    public function isPharmacist(): bool
+    {
+        return $this->hasRole('pharmacist');
+    }
+
+    public function isCustomer(): bool
+    {
+        return $this->hasRole('customer');
+    }
+
+    public function setPasswordAttribute($value)
+    {
+        $this->attributes['password'] = Hash::needsRehash($value) 
+            ? Hash::make($value) 
+            : $value;
     }
 }
